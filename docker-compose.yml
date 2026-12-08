@@ -1,0 +1,30 @@
+# Values below are read from a .env file next to this one (see .env.example).
+# Start with:  docker compose up -d --build
+# Then open http://<server-ip>:<APP_PORT> from your phone (APP_PORT defaults to 3000).
+services:
+  sonarr-naw:
+    build: .
+    image: sonarr-naw:latest
+    container_name: sonarr-naw
+    restart: unless-stopped
+    ports:
+      # Host port is set by APP_PORT in .env; the app always listens on 3000 inside the container.
+      - "${APP_PORT:-3000}:3000"
+    # Lets the container reach Sonarr running directly on the host (host-gateway makes this work on any Docker install).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Your time zone, so air dates and times show correctly.
+      TZ: ${TZ:-Etc/UTC}
+      # Required. Encrypts the sign-in cookie. Generate one with: openssl rand -hex 32
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (openssl rand -hex 32)}
+      # Optional. Set both to skip the sign-in screen entirely.
+      # Set only SONARR_URL to sign in with your Sonarr username and password without typing the address.
+      # If Sonarr runs on the same machine (outside this container), use host.docker.internal.
+      SONARR_URL: ${SONARR_URL:-}
+      SONARR_API_KEY: ${SONARR_API_KEY:-}
+      # Set to "true" only if you reach this app over HTTPS (e.g. behind a reverse proxy).
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      # Leave "false". Visitors through Cloudflare (e.g. a Cloudflare Tunnel) then always have to sign in,
+      # even when SONARR_API_KEY is set.
+      ALLOW_PUBLIC_WITHOUT_SIGN_IN: ${ALLOW_PUBLIC_WITHOUT_SIGN_IN:-false}

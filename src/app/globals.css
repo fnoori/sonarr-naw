@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+/* Set on <html> by the sidebar toggle (and before first paint by an inline script). */
+@custom-variant sidebar-collapsed (&:where([data-sidebar="collapsed"], [data-sidebar="collapsed"] *));
+
+:root {
+  --background: #f7f7f8;
+  --foreground: #0c0c0f;
+  --surface: #ffffff;
+  --surface-2: #eeeef1;
+  --line: rgb(12 12 15 / 0.08);
+  --muted: #6b6b76;
+  --accent: #4f46e5;
+  --accent-fg: #ffffff;
+  --shadow: rgb(12 12 15 / 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #09090b;
+    --foreground: #f4f4f6;
+    --surface: #131317;
+    --surface-2: #1c1c22;
+    --line: rgb(255 255 255 / 0.08);
+    --muted: #8e8e9a;
+    --accent: #8b93ff;
+    --accent-fg: #09090b;
+    --shadow: rgb(0 0 0 / 0.5);
+  }
+}
+
+:root {
+  --shell-offset: 15rem;
+}
+:root[data-sidebar="collapsed"] {
+  --shell-offset: 4.5rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-shadow: var(--shadow);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Phone tab bar: 56px of content. The home-indicator
+   inset is added once, on the bar itself. */
+:root {
+  --tab-bar: 3.5rem;
+  --tab-bar-inset: env(safe-area-inset-bottom);
+}
+
+/* Some iOS 26 builds give Home Screen apps a viewport that stops above the
+   home indicator, so the inset is already outside the page. The root layout
+   flags that case, and the bar only keeps a small gap. */
+:root[data-short-viewport] {
+  --tab-bar-inset: 0.75rem;
+}
+
+/* In that case iOS only places fixed bars at the true screen bottom once the
+   page is taller than its viewport. Stretch short pages by the missing gap so
+   the tab bar sits in the same place on every page. */
+:root[data-short-viewport] body {
+  min-height: calc(100% + var(--viewport-gap, 0px));
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Tailwind v4 resets buttons to the default cursor. Show a hand on anything clickable. */
+@layer base {
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  label:has(> select),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
+}
+
+@utility text-muted {
+  color: var(--muted);
+}
+
+/*
+ * Strip behind the status bar on phones. Installed to the Home Screen, iOS always draws
+ * the status bar text in white (black-translucent), so in light mode the strip turns
+ * into a dark fade there; in Safari and in dark mode it is a blurred page tint.
+ */
+.status-bar-scrim {
+  background: color-mix(in oklab, var(--background) 80%, transparent);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+@media (display-mode: standalone) and (prefers-color-scheme: light) {
+  .status-bar-scrim {
+    background: linear-gradient(rgb(9 9 11 / 0.55), rgb(9 9 11 / 0.35));
+  }
+}
+
+/* Installed app: no long-press link previews on the app's own bars, like a native app. */
+@media (display-mode: standalone) {
+  nav a,
+  header a {
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Bottom sheets on phones: tall, but never under the status bar in the installed app. */
+@utility max-h-sheet {
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 0.75rem));
+}
+@utility h-sheet {
+  height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 0.75rem));
+}
+
+@utility pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0px);
+}
+
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+}
+
+@utility px-safe {
+  padding-left: max(env(safe-area-inset-left), 1rem);
+  padding-right: max(env(safe-area-inset-right), 1rem);
+}
+
+@utility input {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  padding: 0.625rem 0.875rem;
+  /* 16px stops iOS Safari from zooming into the field */
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 150ms, box-shadow 150ms;
+  &:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
+  }
+  &::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+}
+
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.875rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+  padding: 0.625rem 1.25rem;
+  font-weight: 600;
+  transition: opacity 150ms, transform 150ms;
+  &:active {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+/* Hide the default disclosure triangle on <summary>. */
+summary::-webkit-details-marker {
+  display: none;
+}
+summary {
+  list-style: none;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility tap {
+  transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  &:active {
+    transform: scale(0.97);
+  }
+}
