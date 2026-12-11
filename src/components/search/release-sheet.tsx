@@ -117,7 +117,11 @@ function SheetBody({ target, onClose, onGrabbed }: { target: SearchTarget; onClo
       const res = await fetch("/api/releases/grab", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guid: r.guid, indexerId: r.indexerId }),
+        body: JSON.stringify({
+          guid: r.guid,
+          indexerId: r.indexerId,
+          ...(target.kind === "episode" ? { episodeId: target.episodeId } : { seriesId: target.seriesId, seasonNumber: target.seasonNumber }),
+        }),
       });
       const body = (await res.json().catch(() => null)) as { error?: string; expired?: boolean } | null;
       if (res.ok) {

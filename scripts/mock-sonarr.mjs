@@ -120,7 +120,7 @@ const readJson = (req, cb) => {
 // MOCK_SEARCH_DELAY_MS sets how long a search "waits on indexers"; MOCK_RELEASE_TTL_MS how long results can be grabbed.
 const SEARCH_DELAY = Number(process.env.MOCK_SEARCH_DELAY_MS ?? 3000);
 const RELEASE_TTL = Number(process.env.MOCK_RELEASE_TTL_MS ?? 30 * 60_000);
-const releaseCache = new Map(); // guid -> { at, episodeIds }
+const releaseCache = new Map(); // guid -> { at, episodeIds, unmatched }
 const grabbedEpisodes = new Set();
 const indexers = [[1, "TorrentLeech"], [2, "IPTorrents"], [3, "BroadcasTheNet"], [4, "NZBgeek"]];
 const qualities = [
@@ -153,11 +153,13 @@ function makeReleases(show, list, seasonNumber) {
     const code = full ? `S${String(seasonNumber).padStart(2, "0")}` : eps.map((e) => `S${String(e.seasonNumber).padStart(2, "0")}E${String(e.episodeNumber).padStart(2, "0")}`).join("");
     const x265 = (base + i) % 7 === 0;
     const title = `${slug(show.title)}.${code}.${q.resolution}p.${q.source === "bluray" ? "BluRay" : q.source === "television" ? "HDTV" : "AMZN.WEB-DL"}.DDP5.1.${x265 ? "x265" : "H.264"}${(base + i) % 5 === 0 ? ".GERMAN" : ""}-${group}`;
-    const rejected = x265 || (base + i) % 6 === 2 ? rejectionPool[x265 ? 1 : (base + i) % rejectionPool.length] : [];
+    // Some releases Sonarr can't map to the show (odd naming): it can only grab them when told which episode/season was searched.
+    const unmatched = !x265 && (base + i) % 9 === 4;
+    const rejected = unmatched ? ["Unknown Series"] : x265 || (base + i) % 6 === 2 ? rejectionPool[x265 ? 1 : (base + i) % rejectionPool.length] : [];
     const delayed = !rejected.length && (base + i) % 11 === 5;
     const ageHours = ((base * 13 + i * 37) % 900) + 1;
     const guid = `mock-${show.id}-${code}-${i}-${Date.now().toString(36)}${i === 3 ? "-fail" : ""}`;
-    releaseCache.set(guid, { at: Date.now(), episodeIds: eps.map((e) => e.id) });
+    releaseCache.set(guid, { at: Date.now(), episodeIds: eps.map((e) => e.id), unmatched });
     const seeders = usenet ? null : (base + i * 7) % 9 === 0 ? 0 : ((base + i * 7) % 180) + 1;
     out.push({
       guid, indexerId, indexer, title, releaseGroup: group,
@@ -331,9 +333,11 @@ createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      const { guid } = JSON.parse(raw || "{}");
+      const { guid, episodeId, seriesId } = JSON.parse(raw || "{}");
       const hit = releaseCache.get(guid);
-      if (!hit || Date.now() - hit.at > RELEASE_TTL) return send(404, { message: "Couldn't find requested release in cache, cache timeout probably expired." });
+      if (!hit || Date.now() - hit.at > RELEASE_TTL) return send(404, { message: "Couldn't find requested release in cache, try searching again" });
+      // Like Sonarr, an unmatched release 404s unless the grab names the searched episode or series.
+      if (hit.unmatched && !episodeId && !seriesId) return send(404, { message: "Unable to find matching series and episodes, will need to be manually provided" });
       if (guid.endsWith("-fail")) return send(409, { message: "Download client qBittorrent is unavailable" });
       hit.episodeIds.forEach((id) => grabbedEpisodes.add(id));
       setTimeout(() => send(200, { guid }), 700);
