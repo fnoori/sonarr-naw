@@ -1,5 +1,5 @@
 import { isSameOrigin } from "@/lib/request";
-import { findConnection, grabRelease, ReleaseExpiredError, SonarrError } from "@/lib/sonarr/client";
+import { findConnection, grabRelease, type GrabContext, ReleaseExpiredError, SonarrError } from "@/lib/sonarr/client";
 
 /** POST /api/releases/grab { guid, indexerId } → sends a release from an interactive search to the download client. */
 export async function POST(request: Request) {
@@ -7,7 +7,7 @@ export async function POST(request: Request) {
   const conn = await findConnection();
   if (!conn) return Response.json({ error: "You're signed out. Sign in again and retry." }, { status: 401 });
 
-  let body: { guid?: unknown; indexerId?: unknown };
+  let body: { guid?: unknown; indexerId?: unknown; episodeId?: unknown; seriesId?: unknown; seasonNumber?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -18,8 +18,20 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid release." }, { status: 400 });
   }
 
+  const id = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
+  let context: GrabContext | undefined;
+  if (body.episodeId !== undefined) {
+    if (!id(body.episodeId)) return Response.json({ error: "Invalid release." }, { status: 400 });
+    context = { episodeId: body.episodeId as number };
+  } else if (body.seriesId !== undefined) {
+    if (!id(body.seriesId) || !Number.isInteger(body.seasonNumber) || (body.seasonNumber as number) < 0) {
+      return Response.json({ error: "Invalid release." }, { status: 400 });
+    }
+    context = { seriesId: body.seriesId as number, seasonNumber: body.seasonNumber as number };
+  }
+
   try {
-    await grabRelease(conn, guid, indexerId as number);
+    await grabRelease(conn, guid, indexerId as number, context);
     return Response.json({ ok: true });
   } catch (err) {
     if (err instanceof ReleaseExpiredError) return Response.json({ error: err.message, expired: true }, { status: 410 });

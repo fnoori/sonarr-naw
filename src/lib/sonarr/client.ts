@@ -289,22 +289,37 @@ export class ReleaseExpiredError extends SonarrError {
   }
 }
 
+/** What was searched, so Sonarr can place a release it couldn't match to the show by name. */
+export type GrabContext = { episodeId: number } | { seriesId: number; seasonNumber: number };
+
 /**
  * Sends one release from an interactive search to the download client. Sonarr only knows
- * releases from a search in the last 30 minutes; older ones come back as 404.
+ * releases from a search in the last 30 minutes; older ones come back as 404 "…in cache…".
+ * Sonarr also answers 404 when it can't tell which episodes a release is for, so only the
+ * cache message means the results expired. Like Sonarr's own UI, the grab carries the searched
+ * episode (or series and season) so those releases can still be grabbed.
  */
-export async function grabRelease(conn: Connection, guid: string, indexerId: number): Promise<void> {
+export async function grabRelease(conn: Connection, guid: string, indexerId: number, context?: GrabContext): Promise<void> {
   const res = await sonarrFetch(conn, "/api/v3/release", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ guid, indexerId }),
+    body: JSON.stringify({ guid, indexerId, ...context }),
     timeoutMs: 60_000,
   });
   if (res.ok) return;
   if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
   const message = await errorMessage(res);
-  if (res.status === 404 || /cache/i.test(message ?? "")) throw new ReleaseExpiredError();
+  if (isExpiredGrab(res.status, message)) throw new ReleaseExpiredError();
+  if (res.status === 404 && message && /manually provided|matching series|parse episodes/i.test(message)) {
+    throw new SonarrError("Sonarr couldn't tell which episodes this release is for, so it can't grab it from here.", 404);
+  }
   throw new SonarrError(message ?? `Sonarr couldn't grab that release (${res.status}).`, res.status);
+}
+
+/** Only Sonarr's "not in cache" answer means the 30-minute results window passed. */
+export function isExpiredGrab(status: number, message: string | null): boolean {
+  if (status !== 404) return false;
+  return message === null || /cache/i.test(message);
 }
 
 /** Finds shows on Sonarr's metadata source (the same lookup Sonarr's Add New page uses). */
