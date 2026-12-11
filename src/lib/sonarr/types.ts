@@ -39,6 +39,7 @@ export type SonarrSeries = {
   year: number;
   runtime: number;
   monitored: boolean;
+  qualityProfileId?: number;
   genres: string[];
   certification?: string;
   added: string;

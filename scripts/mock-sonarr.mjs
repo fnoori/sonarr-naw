@@ -75,7 +75,7 @@ shows.forEach(([title, network, status, year, seasonCount, perSeason, genres, ne
   series.push({
     id, tvdbId: 70000 + id, title, sortTitle: title.toLowerCase().replace(/^the /, ""), status, ended: status === "ended", year, network, genres,
     overview: `${title} follows a group of unlikely companions whose lives collide in unexpected ways. Over ${seasonCount} season${seasonCount > 1 ? "s" : ""}, alliances shift, secrets surface, and nothing is quite what it seems. Critics have called it one of the most gripping shows on television.`,
-    runtime: 52, monitored: id % 7 !== 0, certification: "TV-MA", added: iso(-idx * 30), nextAiring: next,
+    runtime: 52, monitored: id % 7 !== 0, qualityProfileId: [4, 1, 6][id % 3], certification: "TV-MA", added: iso(-idx * 30), nextAiring: next,
     images: [
       { coverType: "poster", url: `/sonarr/MediaCover/${id}/poster.jpg?lastWrite=638000000000000000` },
       { coverType: "fanart", url: `/sonarr/MediaCover/${id}/fanart.jpg?lastWrite=638000000000000000` },
@@ -276,8 +276,14 @@ createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      const { seriesIds = [], monitored } = JSON.parse(raw || "{}");
+      const body = JSON.parse(raw || "{}");
+      const { seriesIds = [], monitored, qualityProfileId } = body;
+      console.log("[mock] series editor", JSON.stringify(body));
+      if (qualityProfileId !== undefined && !qualityProfiles.some((q) => q.id === qualityProfileId)) {
+        return send(400, [{ propertyName: "QualityProfileId", errorMessage: "Quality Profile does not exist" }]);
+      }
       if (typeof monitored === "boolean") series.forEach((s) => seriesIds.includes(s.id) && (s.monitored = monitored));
+      if (typeof qualityProfileId === "number") series.forEach((s) => seriesIds.includes(s.id) && (s.qualityProfileId = qualityProfileId));
       send(202, series.filter((s) => seriesIds.includes(s.id)));
     });
     return;
