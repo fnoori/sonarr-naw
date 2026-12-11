@@ -8,7 +8,10 @@ import { readSession } from "../session";
 import type {
   SeriesType,
   SonarrCalendarEpisode,
+  SonarrCommand,
   SonarrEpisode,
+  SonarrFileSystemListing,
+  SonarrManualImportItem,
   SonarrLookupSeries,
   SonarrQualityProfile,
   SonarrQueueItem,
@@ -396,4 +399,122 @@ export async function addSeries(conn: Connection, show: SonarrLookupSeries, opti
   if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
   if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't add the show (${res.status}).`, res.status);
   return (await res.json()) as SonarrSeries;
+}
+
+/**
+ * Lists the folders inside one folder on the Sonarr machine, the same way Sonarr's own folder picker does.
+ * An empty path lists the drives (or "/" on Linux and macOS). Read-only.
+ */
+export async function browseFileSystem(conn: Connection, path: string): Promise<SonarrFileSystemListing> {
+  const params = new URLSearchParams({ path, includeFiles: "false", allowFoldersWithoutTrailingSlashes: "true" });
+  const res = await sonarrFetch(conn, `/api/v3/filesystem?${params}`, { timeoutMs: 20_000 });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't open that folder (${res.status}).`, res.status);
+  const body = (await res.json().catch(() => null)) as SonarrFileSystemListing | null;
+  return { parent: body?.parent ?? null, directories: Array.isArray(body?.directories) ? body.directories : [] };
+}
+
+/**
+ * Points a show at a different folder. Sonarr only stores the new path: moveFiles=false means nothing on
+ * disk is moved, copied, renamed or deleted, and editing a show never starts a search.
+ */
+export async function setSeriesPath(conn: Connection, seriesId: number, path: string): Promise<void> {
+  const current = await getSeries(conn, seriesId);
+  if (!current) throw new SonarrError("That show is no longer in Sonarr.", 404);
+  const res = await sonarrFetch(conn, `/api/v3/series/${seriesId}?moveFiles=false`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...current, path }),
+    timeoutMs: 30_000,
+  });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't change the folder (${res.status}).`, res.status);
+}
+
+/**
+ * Every video file in the show's folder: files Sonarr already links to episodes (with episodeFileId) and
+ * files it doesn't know yet (without episodes). Read-only.
+ */
+export async function getSeriesFolderFiles(conn: Connection, seriesId: number): Promise<SonarrManualImportItem[]> {
+  const res = await sonarrFetch(conn, `/api/v3/manualimport?seriesId=${seriesId}&filterExistingFiles=false`, { timeoutMs: 120_000 });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't read the show's folder (${res.status}).`, res.status);
+  const body = (await res.json().catch(() => null)) as unknown;
+  return Array.isArray(body) ? (body as SonarrManualImportItem[]) : [];
+}
+
+/** The video files Sonarr sees inside a folder, at any depth. Read-only. Empty when the folder doesn't exist. */
+export async function getVideoFiles(conn: Connection, path: string): Promise<{ path: string; relativePath?: string; name?: string }[]> {
+  const res = await sonarrFetch(conn, `/api/v3/filesystem/mediafiles?${new URLSearchParams({ path })}`, { timeoutMs: 120_000 });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't read that folder (${res.status}).`, res.status);
+  const body = (await res.json().catch(() => null)) as unknown;
+  return Array.isArray(body) ? (body as { path: string }[]).filter((f) => typeof f?.path === "string") : [];
+}
+
+export type MatchRequest = { path: string; seriesId: number; episodeIds?: number[] };
+
+/**
+ * Asks Sonarr which season and episodes each file is (from its name), or checks a file against episodes
+ * the user picked. Read-only: Sonarr only answers, nothing is linked or moved.
+ */
+export async function matchFiles(conn: Connection, files: MatchRequest[]): Promise<SonarrManualImportItem[]> {
+  if (files.length === 0) return [];
+  const body = files.map((f) => ({
+    path: f.path,
+    seriesId: f.seriesId,
+    episodeIds: f.episodeIds ?? [],
+    quality: { quality: { id: 0, name: "Unknown" }, revision: { version: 1, real: 0, isRepack: false } },
+    languages: [{ id: 0, name: "Unknown" }],
+    releaseGroup: "",
+    indexerFlags: 0,
+    releaseType: "unknown",
+  }));
+  const res = await sonarrFetch(conn, "/api/v3/manualimport", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    timeoutMs: 120_000,
+  });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't read those files (${res.status}).`, res.status);
+  const out = (await res.json().catch(() => null)) as unknown;
+  return Array.isArray(out) ? (out as SonarrManualImportItem[]) : [];
+}
+
+export type LinkFile = {
+  path: string;
+  seriesId: number;
+  episodeIds: number[];
+  quality: unknown;
+  languages: unknown;
+  releaseGroup: string;
+  indexerFlags: number;
+  releaseType: string;
+};
+
+/**
+ * The only Sonarr commands this app starts. Both work on files already on disk; neither searches
+ * indexers or downloads anything.
+ * - RescanSeries: Sonarr reads the show's folder again.
+ * - ManualImport: links files to episodes. Files inside the show's folder stay where they are.
+ */
+type AllowedCommand = { name: "RescanSeries"; seriesId: number } | { name: "ManualImport"; files: LinkFile[]; importMode: "copy" };
+const ALLOWED_COMMANDS = new Set(["RescanSeries", "ManualImport"]);
+
+export async function startCommand(conn: Connection, command: AllowedCommand): Promise<SonarrCommand> {
+  if (!ALLOWED_COMMANDS.has(command.name)) throw new SonarrError("That command isn't allowed.", 400);
+  const res = await sonarrFetch(conn, "/api/v3/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(command),
+    timeoutMs: 30_000,
+  });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't start that (${res.status}).`, res.status);
+  return (await res.json()) as SonarrCommand;
+}
+
+export function getCommand(conn: Connection, id: number) {
+  return getJson<SonarrCommand>(conn, `/api/v3/command/${id}`);
 }

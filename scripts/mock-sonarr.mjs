@@ -85,6 +85,90 @@ shows.forEach(([title, network, status, year, seasonCount, perSeason, genres, ne
   });
 });
 
+// A pretend disk for the folder picker and folder scan. Every show lives in /data/media/tv/<Title> (<year>)
+// with a "Season N" folder per season, except "Midnight Harbor" (id 4): Sonarr points at a folder that
+// doesn't exist, and its files sit in a differently named folder, some with names Sonarr can't read.
+const TV = "/data/media/tv";
+const VIDEO = /\.(mkv|mp4|avi|m4v|ts)$/i;
+const fsFiles = new Map(); // absolute path -> size
+const fsDirs = new Set(["/data", "/data/media", TV, "/data/media/anime", "/data/media/anime/Blade Academy", "/data/downloads", "/data/downloads/complete", "/data/downloads/incomplete", "/config", "/srv", "/srv/backups"]);
+const episodeFiles = new Map(); // id -> { id, seriesId, relativePath, size, quality, episodeIds }
+let nextFileId = 1;
+const addFile = (path, size = 1.8e9) => {
+  fsFiles.set(path, size);
+  for (let d = path.slice(0, path.lastIndexOf("/")); d && d !== "/"; d = d.slice(0, d.lastIndexOf("/")) || "/") fsDirs.add(d);
+};
+const folderName = (s) => `${s.title.replace(/[:/\\?*"<>|]/g, "")} (${s.year})`;
+const pad = (n) => String(n).padStart(2, "0");
+series.forEach((s) => {
+  s.path = `${TV}/${folderName(s)}`;
+  s.rootFolderPath = TV;
+  if (s.id === 4) return;
+  fsDirs.add(s.path);
+  for (const ep of episodes.filter((e) => e.seriesId === s.id && e.hasFile)) {
+    const rel = `Season ${ep.seasonNumber}/${s.title.replace(/[^A-Za-z0-9]+/g, ".").replace(/^\.|\.$/g, "")}.S${pad(ep.seasonNumber)}E${pad(ep.episodeNumber)}.1080p.WEB-DL.mkv`;
+    const id = nextFileId++;
+    addFile(`${s.path}/${rel}`);
+    episodeFiles.set(id, { id, seriesId: s.id, relativePath: rel, size: 1.8e9, quality: ep.episodeFile.quality, episodeIds: [ep.id] });
+    ep.episodeFileId = id;
+    ep.episodeFile = { ...ep.episodeFile, id, relativePath: rel };
+  }
+});
+{
+  const mh = series.find((s) => s.id === 4);
+  for (const ep of episodes.filter((e) => e.seriesId === 4)) {
+    ep.hasFile = false;
+    delete ep.episodeFile;
+    delete ep.episodeFileId;
+  }
+  const real = `${TV}/Midnight.Harbor.S01-S05.Complete`;
+  for (const ep of episodes.filter((e) => e.seriesId === 4 && e.seasonNumber > 0 && Date.parse(e.airDateUtc) < now)) {
+    const { seasonNumber: sn, episodeNumber: en } = ep;
+    if (sn <= 3) addFile(`${real}/Season ${pad(sn)}/Midnight.Harbor.S${pad(sn)}E${pad(en)}.1080p.BluRay.x264-GRP.mkv`, 4.2e9);
+    else if (sn === 4) addFile(`${real}/Season ${sn}/Midnight Harbor - ${sn}x${pad(en)} - ${ep.title}.mp4`, 1.1e9);
+    else if (en <= 3) addFile(`${real}/Season ${sn}/MH ${pad(sn)}${pad(en)}.mkv`, 2.3e9); // a name Sonarr can't read
+  }
+  addFile(`${real}/Season 01/sample.mkv`, 4.0e7);
+  addFile(`${real}/Extras/mh_finale_directors_cut.mkv`, 3.1e9);
+  addFile(`${real}/Season 05/Midnight.Harbor.S05E04.720p.HDTV.x264.mkv`, 0.9e9);
+  recomputeStats(mh);
+}
+
+function recomputeStats(s) {
+  const eps = episodes.filter((e) => e.seriesId === s.id);
+  let have = 0, total = 0, size = 0;
+  for (const season of s.seasons) {
+    const list = eps.filter((e) => e.seasonNumber === season.seasonNumber);
+    const sHave = list.filter((e) => e.hasFile).length;
+    const sTotal = list.filter((e) => e.monitored && Date.parse(e.airDateUtc) < now).length;
+    const sSize = list.reduce((n, e) => n + (e.hasFile ? episodeFiles.get(e.episodeFileId)?.size ?? 0 : 0), 0);
+    season.statistics = { ...season.statistics, episodeFileCount: sHave, episodeCount: Math.max(sTotal, sHave), sizeOnDisk: sSize, percentOfEpisodes: sTotal ? (sHave / sTotal) * 100 : 0 };
+    if (season.seasonNumber > 0) {
+      have += sHave;
+      total += Math.max(sTotal, sHave);
+    }
+    size += sSize;
+  }
+  s.statistics = { ...s.statistics, episodeFileCount: have, episodeCount: total, sizeOnDisk: size, percentOfEpisodes: total ? (have / total) * 100 : 0 };
+}
+
+// Sonarr-ish reading of a file name: season/episode, quality, and the reasons it wouldn't import it on its own.
+function parseFile(path) {
+  const name = path.split("/").pop();
+  const m = name.match(/S(\d{1,2})E(\d{1,3})(?:-?E(\d{1,3}))?/i) ?? name.match(/\b(\d{1,2})x(\d{2,3})\b/);
+  const res = /2160p/i.test(name) ? 2160 : /1080p/i.test(name) ? 1080 : /720p/i.test(name) ? 720 : 0;
+  const src = /bluray/i.test(name) ? "Bluray" : /web-?dl/i.test(name) ? "WEBDL" : /hdtv/i.test(name) ? "HDTV" : null;
+  const quality = res && src ? { quality: { id: 7, name: `${src}-${res}p`, resolution: res }, revision: { version: 1, real: 0, isRepack: false } } : { quality: { id: 0, name: "Unknown" }, revision: { version: 1, real: 0, isRepack: false } };
+  if (!m) return { season: null, eps: [], quality };
+  const first = Number(m[2]);
+  const last = m[3] ? Number(m[3]) : first;
+  return { season: Number(m[1]), eps: Array.from({ length: last - first + 1 }, (_, i) => first + i), quality, sample: /sample/i.test(name) };
+}
+const epResource = (e) => ({ id: e.id, seriesId: e.seriesId, seasonNumber: e.seasonNumber, episodeNumber: e.episodeNumber, title: e.title, hasFile: e.hasFile });
+const inside = (folder, file) => file.startsWith(`${folder.replace(/\/+$/, "")}/`);
+const commands = new Map();
+let nextCommandId = 1;
+
 // Add New: shows Sonarr's lookup can find that aren't in the library yet.
 const catalog = [
   ["The Long Dark Road: Origins", "HBO", "upcoming", 2027, 1, "Drama"],
@@ -289,6 +373,108 @@ createServer((req, res) => {
       send(202, series.filter((s) => seriesIds.includes(s.id)));
     });
     return;
+  }
+  if (p === "/api/v3/filesystem") {
+    const raw = url.searchParams.get("path") ?? "";
+    if (raw === "") return send(200, { parent: null, directories: [{ type: "drive", name: "/", path: "/" }], files: [] });
+    const dir = raw === "/" ? "/" : raw.replace(/\/+$/, "");
+    const parent = dir === "/" ? null : dir.slice(0, dir.lastIndexOf("/")) || "/";
+    const kids = [...fsDirs].filter((d) => d !== dir && (d.slice(0, d.lastIndexOf("/")) || "/") === dir).sort();
+    return send(200, {
+      parent: parent === null ? null : parent === "/" ? "/" : `${parent}/`,
+      directories: kids.map((d) => ({ type: "folder", name: d.split("/").pop(), path: `${d}/`, lastModified: iso(-3) })),
+      files: [],
+    });
+  }
+  if (p === "/api/v3/filesystem/mediafiles") {
+    const dir = (url.searchParams.get("path") ?? "").replace(/\/+$/, "");
+    if (!fsDirs.has(dir)) return send(200, []);
+    return send(200, [...fsFiles.keys()].filter((f) => inside(dir, f) && VIDEO.test(f)).map((f) => ({ path: f, relativePath: f.slice(dir.length + 1), name: f.split("/").pop() })));
+  }
+  if (p === "/api/v3/manualimport" && req.method === "GET") {
+    const s = series.find((x) => x.id === Number(url.searchParams.get("seriesId")));
+    if (!s) return send(400, { message: "Only seriesId lookups are mocked" });
+    if (!fsDirs.has(s.path)) return send(500, { message: `Could not find a part of the path '${s.path}'.` });
+    const known = [...episodeFiles.values()].filter((f) => f.seriesId === s.id);
+    const knownPaths = new Set(known.map((f) => `${s.path}/${f.relativePath}`));
+    const items = known.map((f) => ({
+      id: f.id, path: `${s.path}/${f.relativePath}`, relativePath: f.relativePath, folderName: s.path.split("/").pop(), name: f.relativePath.split("/").pop().replace(/\.\w+$/, ""),
+      size: f.size, seasonNumber: episodes.find((e) => e.id === f.episodeIds[0])?.seasonNumber, episodeFileId: f.id,
+      episodes: f.episodeIds.map((id) => epResource(episodes.find((e) => e.id === id))), quality: f.quality, languages: [{ id: 1, name: "English" }], releaseGroup: "", rejections: [],
+    }));
+    for (const file of fsFiles.keys()) {
+      if (!inside(s.path, file) || !VIDEO.test(file) || knownPaths.has(file)) continue;
+      items.push({ path: file, relativePath: file.slice(s.path.length + 1), folderName: s.path.split("/").pop(), name: file.split("/").pop().replace(/\.\w+$/, ""), size: fsFiles.get(file), seasonNumber: null, episodes: [], releaseGroup: "", quality: { quality: { id: 0, name: "Unknown" }, revision: { version: 1, real: 0 } }, languages: [{ id: 0, name: "Unknown" }], rejections: [] });
+    }
+    return setTimeout(() => send(200, items), 600);
+  }
+  if (p === "/api/v3/manualimport" && req.method === "POST") {
+    return readJson(req, (list) => {
+      const out = list.map((item) => {
+        const s = series.find((x) => x.id === item.seriesId);
+        const parsed = parseFile(item.path);
+        const chosen = item.episodeIds?.length ? episodes.filter((e) => item.episodeIds.includes(e.id)) : parsed.season === null ? [] : episodes.filter((e) => e.seriesId === s.id && e.seasonNumber === parsed.season && parsed.eps.includes(e.episodeNumber));
+        const rejections = [];
+        if (chosen.length === 0) rejections.push({ type: "permanent", reason: parsed.season === null ? "Unable to parse file" : "Episode not found in this series" });
+        if (parsed.sample) rejections.push({ type: "permanent", reason: "Sample" });
+        if (chosen.some((e) => e.hasFile)) rejections.push({ type: "permanent", reason: "Not an upgrade for existing episode file(s)" });
+        return { ...item, size: fsFiles.get(item.path) ?? 0, relativePath: inside(s.path, item.path) ? item.path.slice(s.path.length + 1) : item.path, seasonNumber: chosen[0]?.seasonNumber ?? parsed.season, episodes: chosen.map(epResource), episodeIds: null, quality: item.quality?.quality?.id ? item.quality : parsed.quality, languages: [{ id: 1, name: "English" }], rejections };
+      });
+      setTimeout(() => send(200, out), 500);
+    });
+  }
+  if (p === "/api/v3/command" && req.method === "POST") {
+    return readJson(req, (body) => {
+      console.log("[mock] command", JSON.stringify({ ...body, files: body.files?.map((f) => ({ path: f.path, episodeIds: f.episodeIds })) }));
+      if (!["RescanSeries", "ManualImport"].includes(body.name)) {
+        console.error(`[mock] REFUSED command ${body.name}: this app must never start it`);
+        return send(400, { message: `Mock refuses ${body.name}` });
+      }
+      const cmd = { id: nextCommandId++, name: body.name, status: "queued", queued: new Date().toISOString() };
+      commands.set(cmd.id, cmd);
+      setTimeout(() => (cmd.status = "started"), 300);
+      setTimeout(() => {
+        if (body.name === "ManualImport") {
+          for (const f of body.files ?? []) {
+            const s = series.find((x) => x.id === f.seriesId);
+            if (!s || !inside(s.path, f.path)) {
+              console.error(`[mock] ManualImport of ${f.path} outside the show's folder: real Sonarr would copy it`);
+              continue;
+            }
+            const id = nextFileId++;
+            const rel = f.path.slice(s.path.length + 1);
+            for (const [oldId, old] of episodeFiles) if (old.seriesId === s.id && old.relativePath === rel) episodeFiles.delete(oldId);
+            episodeFiles.set(id, { id, seriesId: s.id, relativePath: rel, size: fsFiles.get(f.path) ?? 0, quality: f.quality, episodeIds: f.episodeIds });
+            for (const e of episodes.filter((x) => f.episodeIds.includes(x.id))) {
+              e.hasFile = true;
+              e.episodeFileId = id;
+              e.episodeFile = { id, relativePath: rel, size: fsFiles.get(f.path) ?? 0, quality: f.quality };
+            }
+            recomputeStats(s);
+          }
+        }
+        cmd.status = body.files?.some((f) => f.path.includes("FAILME")) ? "failed" : "completed";
+        cmd.message = cmd.status === "completed" ? "Completed" : "Import failed";
+      }, 1800);
+      send(201, cmd);
+    });
+  }
+  if ((m = p.match(/^\/api\/v3\/command\/(\d+)$/))) {
+    const cmd = commands.get(Number(m[1]));
+    return cmd ? send(200, cmd) : send(404, { message: "NotFound" });
+  }
+  if ((m = p.match(/^\/api\/v3\/series\/(\d+)$/)) && req.method === "PUT") {
+    return readJson(req, (body) => {
+      const s = series.find((x) => x.id === Number(m[1]));
+      if (!s) return send(404, { message: "NotFound" });
+      const moveFiles = url.searchParams.get("moveFiles");
+      console.log("[mock] update series", s.id, JSON.stringify({ path: body.path, moveFiles }));
+      if (moveFiles === "true") console.error("[mock] moveFiles=true: this app must never move files");
+      if (series.some((x) => x.id !== s.id && x.path === body.path)) return send(400, [{ propertyName: "Path", errorMessage: "Path is already configured for an existing series" }]);
+      if (rootFolders.some((r) => r.path === body.path)) return send(400, [{ propertyName: "Path", errorMessage: "Path is already configured as a root folder" }]);
+      s.path = body.path;
+      send(202, s);
+    });
   }
   if ((m = p.match(/^\/api\/v3\/series\/(\d+)$/))) {
     const s = series.find((x) => x.id === Number(m[1]));

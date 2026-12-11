@@ -40,6 +40,9 @@ export type SonarrSeries = {
   runtime: number;
   monitored: boolean;
   qualityProfileId?: number;
+  /** The show's folder on the Sonarr machine. */
+  path?: string;
+  rootFolderPath?: string;
   genres: string[];
   certification?: string;
   added: string;
@@ -150,3 +153,49 @@ export type SeriesType = "standard" | "daily" | "anime";
 export type SonarrRootFolder = { id: number; path: string; accessible?: boolean; freeSpace?: number };
 export type SonarrQualityProfile = { id: number; name: string };
 export type SonarrTag = { id: number; label: string };
+
+/** A folder or drive from /api/v3/filesystem. */
+export type SonarrFileSystemEntry = {
+  type: "drive" | "folder" | "file" | string;
+  name: string;
+  path: string;
+};
+
+/** /api/v3/filesystem?path=… */
+export type SonarrFileSystemListing = {
+  parent?: string | null;
+  directories: SonarrFileSystemEntry[];
+  files?: SonarrFileSystemEntry[];
+};
+
+export type SonarrQualityModel = {
+  quality: { id: number; name?: string; source?: string; resolution?: number };
+  revision?: { version: number; real: number; isRepack?: boolean };
+};
+
+/** A video file from /api/v3/manualimport (preview of what can be linked to episodes). */
+export type SonarrManualImportItem = {
+  id?: number;
+  path: string;
+  relativePath?: string;
+  name?: string;
+  size?: number;
+  seasonNumber?: number | null;
+  episodes?: Pick<SonarrEpisode, "id" | "seasonNumber" | "episodeNumber" | "title">[];
+  episodeFileId?: number | null;
+  quality?: SonarrQualityModel;
+  languages?: { id: number; name?: string }[];
+  releaseGroup?: string | null;
+  indexerFlags?: number;
+  releaseType?: string;
+  rejections?: ({ reason?: string; type?: string } | string)[];
+};
+
+/** /api/v3/command/{id} */
+export type SonarrCommand = {
+  id: number;
+  name: string;
+  status: "queued" | "started" | "completed" | "failed" | "aborted" | "cancelled" | "orphaned" | string;
+  message?: string;
+  result?: string;
+};
