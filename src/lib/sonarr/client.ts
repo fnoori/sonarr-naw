@@ -217,6 +217,21 @@ export async function setSeriesMonitored(conn: Connection, seriesIds: number[], 
   if (!res.ok) throw new SonarrError(`Sonarr couldn't update the shows (${res.status}).`, res.status);
 }
 
+/**
+ * Changes one show's quality profile through Sonarr's series editor. Only the profile is sent, so nothing
+ * else about the show changes, files are never moved, and Sonarr starts no search.
+ */
+export async function setSeriesQualityProfile(conn: Connection, seriesId: number, qualityProfileId: number): Promise<void> {
+  const res = await sonarrFetch(conn, "/api/v3/series/editor", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ seriesIds: [seriesId], qualityProfileId, moveFiles: false }),
+    timeoutMs: 30000,
+  });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't change the quality profile (${res.status}).`, res.status);
+}
+
 /** Sonarr's error message from a failed response body, if it sent one. */
 async function errorMessage(res: Response): Promise<string | null> {
   try {

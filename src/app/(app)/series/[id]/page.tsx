@@ -5,12 +5,13 @@ import { AppHeader } from "@/components/app-header";
 import { ErrorPanel } from "@/components/error-panel";
 import { Poster } from "@/components/poster";
 import { AlertIcon, CheckIcon, ChevronDown, ClockIcon, DownloadIcon, MinusIcon } from "@/components/icons";
+import { QualityProfileRow } from "@/components/series/quality-profile";
 import { EpisodeSearchButton, ReleaseSearchProvider, SeasonSearchButton } from "@/components/search/release-search";
 import { ProgressBar, StatusBadge } from "@/components/status-badge";
 import { formatAirDate, formatBytes } from "@/lib/format";
-import { getEpisodes, getQueueDetails, getSeries, requireConnection, SonarrError } from "@/lib/sonarr/client";
+import { getEpisodes, getQualityProfiles, getQueueDetails, getSeries, requireConnection, SonarrError } from "@/lib/sonarr/client";
 import { cover } from "@/lib/sonarr/images";
-import type { SonarrEpisode, SonarrQueueItem, SonarrSeason, SonarrSeries } from "@/lib/sonarr/types";
+import type { SonarrEpisode, SonarrQualityProfile, SonarrQueueItem, SonarrSeason, SonarrSeries } from "@/lib/sonarr/types";
 
 export default function SeriesPage({ params, searchParams }: PageProps<"/series/[id]">) {
   return (
@@ -38,14 +39,20 @@ async function SeriesDetail({
   let series: SonarrSeries | null;
   let episodes: SonarrEpisode[];
   let queue: SonarrQueueItem[];
+  let profiles: SonarrQualityProfile[];
   try {
-    [series, episodes, queue] = await Promise.all([
+    [series, episodes, queue, profiles] = await Promise.all([
       getSeries(conn, id),
       getEpisodes(conn, id),
       // The queue only marks episodes as downloading; the page still works without it.
       getQueueDetails(conn).catch((err: unknown) => {
         console.error(`[sonarr] Couldn't load the download queue: ${err instanceof Error ? err.message : String(err)}`);
         return [] as SonarrQueueItem[];
+      }),
+      // Without profiles the page still shows; the profile row just can't be changed.
+      getQualityProfiles(conn).catch((err: unknown) => {
+        console.error(`[sonarr] Couldn't load quality profiles: ${err instanceof Error ? err.message : String(err)}`);
+        return [] as SonarrQualityProfile[];
       }),
     ]);
   } catch (err) {
@@ -128,6 +135,8 @@ async function SeriesDetail({
           <Stat label="Next airing" value={series.nextAiring ? formatAirDate(series.nextAiring, now) : "None"} note={series.network ?? undefined} />
           <Stat label="On disk" value={formatBytes(stats?.sizeOnDisk ?? 0)} note={`${stats?.seasonCount ?? seasons.length} seasons`} />
         </dl>
+
+        <QualityProfileRow seriesId={series.id} seriesTitle={series.title} currentId={series.qualityProfileId} profiles={profiles} />
 
         {series.overview && (
           <details className="group mt-6">
