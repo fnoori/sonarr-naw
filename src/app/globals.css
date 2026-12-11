@@ -115,10 +115,11 @@ body {
  * the status bar text in white (black-translucent), so in light mode the strip turns
  * into a dark fade there; in Safari and in dark mode it is a blurred page tint.
  */
+/* No backdrop blur here: on iOS a blurred strip this thin smears at its bottom edge and
+   shows as a fuzzy band over the header. A near-solid fill matches the header's own top
+   padding exactly, so at the top of the page the status bar area and header read as one bar. */
 .status-bar-scrim {
-  background: color-mix(in oklab, var(--background) 80%, transparent);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  background: color-mix(in oklab, var(--background) 94%, transparent);
 }
 @media (display-mode: standalone) and (prefers-color-scheme: light) {
   .status-bar-scrim {
