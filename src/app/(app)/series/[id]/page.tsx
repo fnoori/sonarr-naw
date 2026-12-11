@@ -6,12 +6,13 @@ import { ErrorPanel } from "@/components/error-panel";
 import { Poster } from "@/components/poster";
 import { AlertIcon, CheckIcon, ChevronDown, ClockIcon, DownloadIcon, MinusIcon } from "@/components/icons";
 import { QualityProfileRow } from "@/components/series/quality-profile";
+import { SeriesFolderRow } from "@/components/series/series-folder";
 import { EpisodeSearchButton, ReleaseSearchProvider, SeasonSearchButton } from "@/components/search/release-search";
 import { ProgressBar, StatusBadge } from "@/components/status-badge";
 import { formatAirDate, formatBytes } from "@/lib/format";
-import { getEpisodes, getQualityProfiles, getQueueDetails, getSeries, requireConnection, SonarrError } from "@/lib/sonarr/client";
+import { getEpisodes, getQualityProfiles, getQueueDetails, getRootFolders, getSeries, requireConnection, SonarrError } from "@/lib/sonarr/client";
 import { cover } from "@/lib/sonarr/images";
-import type { SonarrEpisode, SonarrQualityProfile, SonarrQueueItem, SonarrSeason, SonarrSeries } from "@/lib/sonarr/types";
+import type { SonarrEpisode, SonarrQualityProfile, SonarrQueueItem, SonarrRootFolder, SonarrSeason, SonarrSeries } from "@/lib/sonarr/types";
 
 export default function SeriesPage({ params, searchParams }: PageProps<"/series/[id]">) {
   return (
@@ -40,8 +41,9 @@ async function SeriesDetail({
   let episodes: SonarrEpisode[];
   let queue: SonarrQueueItem[];
   let profiles: SonarrQualityProfile[];
+  let rootFolders: SonarrRootFolder[];
   try {
-    [series, episodes, queue, profiles] = await Promise.all([
+    [series, episodes, queue, profiles, rootFolders] = await Promise.all([
       getSeries(conn, id),
       getEpisodes(conn, id),
       // The queue only marks episodes as downloading; the page still works without it.
@@ -54,6 +56,8 @@ async function SeriesDetail({
         console.error(`[sonarr] Couldn't load quality profiles: ${err instanceof Error ? err.message : String(err)}`);
         return [] as SonarrQualityProfile[];
       }),
+      // Root folders are only shortcuts in the folder picker.
+      getRootFolders(conn).catch(() => [] as SonarrRootFolder[]),
     ]);
   } catch (err) {
     if (err instanceof SonarrError) return <ErrorPanel message={err.message} />;
@@ -137,6 +141,13 @@ async function SeriesDetail({
         </dl>
 
         <QualityProfileRow seriesId={series.id} seriesTitle={series.title} currentId={series.qualityProfileId} profiles={profiles} />
+        <SeriesFolderRow
+          seriesId={series.id}
+          seriesTitle={series.title}
+          path={series.path}
+          rootFolders={rootFolders.map((r) => r.path)}
+          episodes={episodes.map((e) => ({ id: e.id, seasonNumber: e.seasonNumber, episodeNumber: e.episodeNumber, title: e.title }))}
+        />
 
         {series.overview && (
           <details className="group mt-6">

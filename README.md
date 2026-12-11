@@ -8,6 +8,7 @@ This first version is read-only: browse your shows, then open a show to see its 
 - Show pages with collapsible seasons, download progress, and each episode's air date and status
 - Interactive search for an episode or a whole season: compare releases, see why Sonarr rejected any, and grab one
 - Add new shows from the Library page, with the same options as Sonarr's Add New (root folder, monitoring, quality profile, series type, season folders, tags)
+- Point a show at the folder its seasons and episodes are in, then scan it: see which files Sonarr already links, which it can match, and pick the episode for any file it can't read. Files are linked where they are; nothing is moved, renamed, deleted or searched
 - Light and dark mode, safe-area aware, and installable to your phone's home screen
 - Your Sonarr API key stays on the server. The browser only talks to this app, which calls Sonarr for you.
 
@@ -84,7 +85,7 @@ npm run dev                    # http://localhost:3000
 
 Sign in with `http://localhost:8989/sonarr` and `admin` / `secret` to use the mock data, or point it at your real Sonarr.
 
-The mock answers interactive searches after `MOCK_SEARCH_DELAY_MS` (default 3000). Show 5 never finds releases, show 6 always fails, the 4th single-episode release of a search fails to grab, and results expire after `MOCK_RELEASE_TTL_MS` (default 30 minutes). On the Add page, searching for `harbor` finds new and existing shows, and `error` fails.
+The mock answers interactive searches after `MOCK_SEARCH_DELAY_MS` (default 3000). Show 5 never finds releases, show 6 always fails, the 4th single-episode release of a search fails to grab, and results expire after `MOCK_RELEASE_TTL_MS` (default 30 minutes). On the Add page, searching for `harbor` finds new and existing shows, and `error` fails. "Midnight Harbor" points at a folder that doesn't exist; its files are in `/data/media/tv/Midnight.Harbor.S01-S05.Complete`, some with names Sonarr can't read, to try the folder picker and scan.
 
 ## Interactive search rules
 
