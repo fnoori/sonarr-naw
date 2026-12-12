@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/app-header";
 import { ErrorPanel } from "@/components/error-panel";
 import { Poster } from "@/components/poster";
 import { AlertIcon, CheckIcon, ChevronDown, ClockIcon, DownloadIcon, MinusIcon } from "@/components/icons";
+import { DeleteSeriesButton } from "@/components/series/delete-series";
 import { QualityProfileRow } from "@/components/series/quality-profile";
 import { EpisodeSearchButton, ReleaseSearchProvider, SeasonSearchButton } from "@/components/search/release-search";
 import { ProgressBar, StatusBadge } from "@/components/status-badge";
@@ -163,6 +164,14 @@ async function SeriesDetail({
             ))}
           </div>
         </ReleaseSearchProvider>
+
+        <DeleteSeriesButton
+          seriesId={series.id}
+          seriesTitle={series.title}
+          path={series.path}
+          fileCount={stats?.episodeFileCount ?? 0}
+          sizeOnDisk={stats?.sizeOnDisk ?? 0}
+        />
       </div>
     </main>
   );

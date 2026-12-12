@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { findConnection, getQualityProfiles, setSeriesQualityProfile, SonarrError } from "@/lib/sonarr/client";
+import { deleteSeries, findConnection, getQualityProfiles, setSeriesQualityProfile, SonarrError } from "@/lib/sonarr/client";
 
 export type ProfileResult = { ok: true } | { ok: false; error: string };
 
@@ -23,5 +23,30 @@ export async function changeQualityProfile(seriesId: number, qualityProfileId: n
     throw err;
   }
   revalidatePath(`/series/${seriesId}`);
+  return { ok: true };
+}
+
+export type DeleteResult = { ok: true } | { ok: false; error: string };
+
+/** Removes a show from Sonarr, optionally with its files and an import list exclusion. */
+export async function removeSeries(
+  seriesId: number,
+  options: { deleteFiles: boolean; addImportListExclusion: boolean },
+): Promise<DeleteResult> {
+  if (!posInt(seriesId) || typeof options?.deleteFiles !== "boolean" || typeof options?.addImportListExclusion !== "boolean") {
+    return { ok: false, error: "Invalid request." };
+  }
+
+  const conn = await findConnection();
+  if (!conn) return { ok: false, error: "You're signed out. Sign in again and retry." };
+
+  try {
+    await deleteSeries(conn, seriesId, { deleteFiles: options.deleteFiles, addImportListExclusion: options.addImportListExclusion });
+  } catch (err) {
+    if (err instanceof SonarrError) return { ok: false, error: err.message };
+    throw err;
+  }
+  revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true };
 }
