@@ -28,6 +28,8 @@ export type SonarrSeries = {
   id: number;
   tvdbId?: number;
   title: string;
+  /** Folder on the Sonarr host. */
+  path?: string;
   sortTitle: string;
   status: SeriesStatus;
   ended?: boolean;
