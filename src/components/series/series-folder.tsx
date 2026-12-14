@@ -751,7 +751,9 @@ function EpisodePicker({
   };
 
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), []);
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
 
   const select = "input !min-h-10 !py-2 !text-[15px] cursor-pointer";
   return (

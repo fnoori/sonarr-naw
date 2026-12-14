@@ -143,3 +143,8 @@ export const FileVideoIcon = ({ className }: P) => (
     <path d="m10 9 5 3-5 3z" />
   </svg>
 );
+export const TrashIcon = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...base}>
+    <path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6m2.5 0-.8 13.1a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6" />
+  </svg>
+);
