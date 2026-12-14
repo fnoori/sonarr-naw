@@ -232,6 +232,25 @@ export async function setSeriesQualityProfile(conn: Connection, seriesId: number
   if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't change the quality profile (${res.status}).`, res.status);
 }
 
+/**
+ * Removes a show from Sonarr. Its files on disk stay unless deleteFiles is set; addImportListExclusion
+ * stops import lists from adding the show back.
+ */
+export async function deleteSeries(
+  conn: Connection,
+  seriesId: number,
+  options: { deleteFiles: boolean; addImportListExclusion: boolean },
+): Promise<void> {
+  const qs = new URLSearchParams({
+    deleteFiles: String(options.deleteFiles),
+    addImportListExclusion: String(options.addImportListExclusion),
+  });
+  const res = await sonarrFetch(conn, `/api/v3/series/${seriesId}?${qs}`, { method: "DELETE", timeoutMs: 60000 });
+  if (res.status === 401) throw new SonarrError("Sonarr rejected the API key.", 401);
+  if (res.status === 404) return; // Already gone.
+  if (!res.ok) throw new SonarrError((await errorMessage(res)) ?? `Sonarr couldn't delete the show (${res.status}).`, res.status);
+}
+
 /** Sonarr's error message from a failed response body, if it sent one. */
 async function errorMessage(res: Response): Promise<string | null> {
   try {

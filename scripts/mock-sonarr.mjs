@@ -290,6 +290,13 @@ createServer((req, res) => {
     });
     return;
   }
+  if ((m = p.match(/^\/api\/v3\/series\/(\d+)$/)) && req.method === "DELETE") {
+    const i = series.findIndex((x) => x.id === Number(m[1]));
+    console.log("[mock] delete series", m[1], url.searchParams.toString());
+    if (i < 0) return send(404, { message: "NotFound" });
+    series.splice(i, 1);
+    return send(200, {});
+  }
   if ((m = p.match(/^\/api\/v3\/series\/(\d+)$/))) {
     const s = series.find((x) => x.id === Number(m[1]));
     return s ? send(200, s) : send(404, { message: "NotFound" });
