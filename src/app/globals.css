@@ -219,3 +219,28 @@ summary {
     transform: scale(0.97);
   }
 }
+
+/* Pull-to-refresh (installed app): the page follows the finger via --ptr, set on <html>.
+   `top` rather than a transform keeps fixed bars inside the page pinned to the screen. */
+.ptr-content {
+  position: relative;
+  top: var(--ptr, 0px);
+}
+:root[data-ptr-settle] .ptr-content {
+  transition: top 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.ptr-indicator > div {
+  will-change: transform;
+}
+:root[data-ptr-settle] .ptr-indicator > div {
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.ptr-indicator {
+  transition: opacity 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ptr-settle] .ptr-content,
+  :root[data-ptr-settle] .ptr-indicator > div {
+    transition: none;
+  }
+}

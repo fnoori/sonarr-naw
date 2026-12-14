@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRefreshHandler } from "@/components/shell/pull-to-refresh";
 import { addDays, dayKey, parseDay, type CalendarEpisode } from "@/lib/calendar";
 
 type Store = { episodes: Map<number, CalendarEpisode>; weeks: Set<string> };
@@ -75,6 +76,9 @@ export function useCalendarData(initial: { episodes: CalendarEpisode[]; weeks: s
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [wantKey]);
+
+  // Pull-to-refresh: reload the weeks on screen in place, keeping what's shown until they arrive.
+  useRefreshHandler(() => load(wantKey.split(",").filter(Boolean)));
 
   const retry = useCallback(() => {
     setError(null);
