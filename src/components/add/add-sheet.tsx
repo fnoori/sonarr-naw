@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { addSeries } from "@/app/(app)/add/actions";
 import { joinPath, MONITOR_OPTIONS, SERIES_TYPES, type LookupResult, type MonitorOption } from "@/lib/add-series";
 import { formatBytes } from "@/lib/format";
@@ -9,6 +9,7 @@ import type { SeriesType } from "@/lib/sonarr/types";
 import { AlertIcon, CheckIcon, ChevronDown, PlusIcon, Spinner, XIcon } from "../icons";
 import { Poster } from "../poster";
 import { StatusBadge } from "../status-badge";
+import { useModalDialog } from "../use-modal-dialog";
 import type { AddFormData } from "./add-shows";
 
 const PREFS_KEY = "sonarr-naw:add-defaults";
@@ -54,15 +55,8 @@ function savePrefs(p: Prefs) {
 
 /** The add form: a bottom sheet on phones, a side panel on larger screens. */
 export function AddSheet({ show, data, onClose }: { show: LookupResult | null; data: AddFormData; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const open = show !== null;
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   return (
     <dialog

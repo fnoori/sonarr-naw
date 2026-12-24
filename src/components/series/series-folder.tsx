@@ -13,6 +13,7 @@ import {
 import { formatBytes } from "@/lib/format";
 import { episodeCode, seasonLabel, type FolderListing, type FoundFile, type ScanResult } from "@/lib/series-folder";
 import { AlertIcon, ArrowUpIcon, CheckIcon, ChevronLeft, ChevronRight, FileVideoIcon, FolderIcon, RefreshIcon, Spinner, XIcon } from "../icons";
+import { useModalDialog } from "../use-modal-dialog";
 
 export type PickerEpisode = { id: number; seasonNumber: number; episodeNumber: number; title: string };
 type Step = "browse" | "scan";
@@ -97,16 +98,9 @@ function FolderSheet({
   rootFolders: string[];
   episodes: PickerEpisode[];
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const open = step !== null;
+  const ref = useModalDialog(open);
   const close = useCallback(() => setStep(null), [setStep]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
 
   return (
     <dialog

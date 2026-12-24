@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { changeQualityProfile } from "@/app/(app)/series/[id]/actions";
 import type { SonarrQualityProfile } from "@/lib/sonarr/types";
 import { AlertIcon, CheckIcon, ChevronRight, Spinner, XIcon } from "../icons";
+import { useModalDialog } from "../use-modal-dialog";
 
 /** The show's quality profile as a tappable row; opens a picker to change it. */
 export function QualityProfileRow({
@@ -66,14 +67,7 @@ function ProfileSheet({
   currentId: number | undefined;
   profiles: SonarrQualityProfile[];
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   return (
     <dialog
