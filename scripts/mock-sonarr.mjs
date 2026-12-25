@@ -178,8 +178,10 @@ const catalog = [
   ["Blade Academy", "Crunchyroll", "continuing", 2020, 4, "Anime"],
   ["The Quiet Coast", "BBC Two", "ended", 2011, 2, "Mystery"],
   ["Orbit Station Kids", "Disney+", "continuing", 2024, 1, "Animation"],
+  // A title that is only a number, and also another show's TVDB id.
+  ["80001", "Paramount+", "ended", 2021, 1, "Western"],
 ].map(([title, network, status, year, seasonCount, genre], i) => ({
-  tvdbId: 80000 + i, title, sortTitle: title.toLowerCase(), status, ended: status === "ended", year, network, genres: [genre],
+  tvdbId: 80000 + i, imdbId: `tt${7000000 + i}`, tmdbId: 60000 + i, title, sortTitle: title.toLowerCase(), status, ended: status === "ended", year, network, genres: [genre],
   overview: i === 3 ? "" : `${title} is a ${genre.toLowerCase()} series from ${network}. ${"A new chapter begins as old rivals return and the stakes have never been higher. ".repeat(i % 3 + 1)}`.trim(),
   runtime: genre === "Anime" ? 24 : 45, certification: "TV-14", ratings: { votes: 120, value: 7.8 },
   seriesType: genre === "Anime" ? "anime" : genre === "News" ? "daily" : "standard",
@@ -321,8 +323,9 @@ createServer((req, res) => {
   if (p === "/api/v3/series/lookup") {
     const term = (url.searchParams.get("term") ?? "").trim().toLowerCase();
     const tvdb = term.match(/^tvdb:(\d+)$/);
+    const other = term.match(/^(imdb|tmdb):(\w+)$/);
     const all = [...series, ...catalog.filter((c) => !series.some((s) => s.tvdbId === c.tvdbId))];
-    const found = tvdb ? all.filter((s) => s.tvdbId === Number(tvdb[1])) : all.filter((s) => s.title.toLowerCase().includes(term));
+    const found = tvdb ? all.filter((s) => s.tvdbId === Number(tvdb[1])) : other ? all.filter((s) => String(s[`${other[1]}Id`]) === other[2]) : all.filter((s) => s.title.toLowerCase().includes(term));
     // "error" fails, to test that state.
     const timer = setTimeout(() => (term === "error" ? send(503, { message: "Search for 'error' failed. Unable to communicate with SkyHook." }) : send(200, found.slice(0, 20))), 700);
     req.on("close", () => !res.writableEnded && clearTimeout(timer));
