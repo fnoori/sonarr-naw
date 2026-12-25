@@ -92,7 +92,7 @@ export function AddShows({ data }: { data: AddFormData }) {
     <main className="mx-auto w-full max-w-[1600px] flex-1 pb-4">
       <div className="px-safe pt-6 sm:px-6 sm:pt-8">
         <h1 className="text-[28px] font-bold leading-none tracking-tight sm:text-4xl">Add a show</h1>
-        <p className="mt-2 text-sm text-muted">Search by name, or paste a TVDB or IMDb id like tvdb:81189.</p>
+        <p className="mt-2 text-sm text-muted">Search by name, or paste a TVDB or IMDb id, or an IMDb or TMDB link.</p>
       </div>
 
       <div className="relative z-20 mt-4 md:sticky md:top-0 border-b border-line bg-background/85 px-safe py-2.5 backdrop-blur-xl backdrop-saturate-150 sm:px-6">
