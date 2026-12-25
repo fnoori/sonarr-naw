@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   bestKey,
   filterReleases,
@@ -15,6 +15,7 @@ import {
   type SortKey,
 } from "@/lib/releases";
 import { AlertIcon, CheckCircleIcon, ChevronDown, RefreshIcon, SearchIcon, SortIcon, XIcon } from "../icons";
+import { useModalDialog } from "../use-modal-dialog";
 import { ReleaseCard, ReleaseTable, type GrabState } from "./release-list";
 import { RESULTS_TTL_MS, targetKey, useReleaseSearch, type SearchTarget } from "./use-release-search";
 
@@ -50,15 +51,8 @@ const sentKeys = new Set<string>();
 
 /** Interactive search results: a bottom sheet on phones, a side panel on larger screens. */
 export function ReleaseSheet({ target, onClose, onGrabbed }: { target: SearchTarget | null; onClose: () => void; onGrabbed: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const open = target !== null;
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   return (
     <dialog

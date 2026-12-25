@@ -1,7 +1,8 @@
 "use client";
 
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { CheckIcon, SearchIcon, XIcon } from "../icons";
+import { useModalDialog } from "../use-modal-dialog";
 
 export type ShowOption = { id: number; title: string };
 
@@ -21,16 +22,9 @@ export function ShowsSheet({
   onChange: (ids: number[]) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModalDialog(open);
   const [query, setQuery] = useState("");
   const q = normalize(useDeferredValue(query).trim());
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
 
   const chosen = new Set(selected);
   const list = q ? shows.filter((s) => normalize(s.title).includes(q)) : shows;

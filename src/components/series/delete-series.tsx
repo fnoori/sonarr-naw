@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { removeSeries } from "@/app/(app)/series/[id]/actions";
 import { formatBytes } from "@/lib/format";
 import { AlertIcon, CheckIcon, Spinner, TrashIcon, XIcon } from "../icons";
+import { useModalDialog } from "../use-modal-dialog";
 
 type Props = {
   seriesId: number;
@@ -34,14 +35,7 @@ export function DeleteSeriesButton(props: Props) {
 }
 
 function DeleteSheet({ open, onClose, ...rest }: Props & { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   return (
     <dialog
