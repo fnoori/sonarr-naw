@@ -15,7 +15,7 @@ type Props = {
   sizeOnDisk: number;
 };
 
-/** "Delete show" button at the foot of the show page; opens a confirmation sheet. */
+/** "Remove show" button on the show page; opens a confirmation sheet where deleting files is optional. */
 export function DeleteSeriesButton(props: Props) {
   const [open, setOpen] = useState(false);
   return (
@@ -24,10 +24,10 @@ export function DeleteSeriesButton(props: Props) {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="tap mt-10 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-surface px-4 py-3 text-[15px] font-semibold text-rose-600 ring-1 ring-line transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+        className="tap mt-2.5 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-surface px-4 py-3 text-[15px] font-semibold text-rose-600 ring-1 ring-line transition-colors hover:bg-rose-500/10 dark:text-rose-400"
       >
         <TrashIcon className="size-[18px]" />
-        Delete show
+        Remove show
       </button>
       <DeleteSheet open={open} onClose={() => setOpen(false)} {...props} />
     </>
@@ -42,7 +42,7 @@ function DeleteSheet({ open, onClose, ...rest }: Props & { open: boolean; onClos
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      aria-label={`Delete ${rest.seriesTitle}`}
+      aria-label={`Remove ${rest.seriesTitle}`}
       className="m-0 mt-auto max-h-sheet w-full max-w-none overflow-hidden rounded-t-3xl bg-surface p-0 text-foreground shadow-2xl ring-1 ring-line backdrop:bg-black/40 backdrop:backdrop-blur-sm sm:m-auto sm:w-[min(calc(100vw-2rem),28rem)] sm:rounded-3xl"
     >
       {open && <SheetBody onClose={onClose} {...rest} />}
@@ -93,7 +93,7 @@ function SheetBody({ onClose, seriesId, seriesTitle, path, fileCount, sizeOnDisk
           <TrashIcon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold leading-tight tracking-tight">Delete show?</h2>
+          <h2 className="text-lg font-bold leading-tight tracking-tight">Remove show?</h2>
           <p className="mt-0.5 truncate text-[13px] text-muted">{seriesTitle}</p>
         </div>
         <button
@@ -154,7 +154,7 @@ function SheetBody({ onClose, seriesId, seriesTitle, path, fileCount, sizeOnDisk
             className="tap inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[0.875rem] bg-rose-600 px-5 py-2.5 font-semibold text-white transition-transform hover:bg-rose-700 active:scale-[0.98] disabled:cursor-default disabled:opacity-60"
           >
             {busy && <Spinner className="size-4" />}
-            {busy ? "Deleting…" : deleteFiles ? "Delete show and files" : "Delete show"}
+            {busy ? "Removing…" : deleteFiles ? "Remove and delete files" : "Remove show"}
           </button>
         </div>
       </footer>
