@@ -9,6 +9,7 @@ This first version is read-only: browse your shows, then open a show to see its 
 - Interactive search for an episode or a whole season: compare releases, see why Sonarr rejected any, and grab one
 - Add new shows from the Library page, with the same options as Sonarr's Add New (root folder, monitoring, quality profile, series type, season folders, tags)
 - Point a show at the folder its seasons and episodes are in, then scan it: see which files Sonarr already links, which it can match, and pick the episode for any file it can't read. Files are linked where they are; nothing is moved, renamed, deleted or searched
+- Remove a show from its page, and choose whether to delete its files too (off by default)
 - Light and dark mode, safe-area aware, and installable to your phone's home screen
 - Your Sonarr API key stays on the server. The browser only talks to this app, which calls Sonarr for you.
 

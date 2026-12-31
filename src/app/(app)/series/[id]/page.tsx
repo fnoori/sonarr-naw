@@ -149,6 +149,13 @@ async function SeriesDetail({
           rootFolders={rootFolders.map((r) => r.path)}
           episodes={episodes.map((e) => ({ id: e.id, seasonNumber: e.seasonNumber, episodeNumber: e.episodeNumber, title: e.title }))}
         />
+        <DeleteSeriesButton
+          seriesId={series.id}
+          seriesTitle={series.title}
+          path={series.path}
+          fileCount={stats?.episodeFileCount ?? 0}
+          sizeOnDisk={stats?.sizeOnDisk ?? 0}
+        />
 
         {series.overview && (
           <details className="group mt-6">
@@ -175,14 +182,6 @@ async function SeriesDetail({
             ))}
           </div>
         </ReleaseSearchProvider>
-
-        <DeleteSeriesButton
-          seriesId={series.id}
-          seriesTitle={series.title}
-          path={series.path}
-          fileCount={stats?.episodeFileCount ?? 0}
-          sizeOnDisk={stats?.sizeOnDisk ?? 0}
-        />
       </div>
     </main>
   );
